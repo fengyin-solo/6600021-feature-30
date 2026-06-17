@@ -96,7 +96,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useBrailleStore } from './store/braille'
 import { BRAILLE_MAP } from './utils/braille'
 import BrailleCell from './components/BrailleCell.vue'
@@ -108,7 +108,11 @@ const tabs = [
   { id: 'learn', label: '训练模式' },
   { id: 'ref', label: '速查表' },
 ]
-const activeTab = ref('translate')
+const activeTab = ref(localStorage.getItem('braille-active-tab') || 'translate')
+
+watch(activeTab, (v) => {
+  localStorage.setItem('braille-active-tab', v)
+})
 
 function doExport() {
   const text = store.exportPDF()

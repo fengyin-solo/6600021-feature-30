@@ -1,16 +1,42 @@
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { BRAILLE_MAP, textToBraille, brailleToText, dotsToUnicode } from '../utils/braille'
 import type { LearnMode } from '../types'
 
+const STORAGE_KEY = 'braille-trainer-progress'
+
+function loadProgress() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return null
+    return JSON.parse(raw)
+  } catch {
+    return null
+  }
+}
+
+function saveProgress(data: {
+  score: { correct: number; total: number }
+  history: { input: string; correct: boolean }[]
+  quizChar: string
+  selectedDots: number[]
+  learnMode: LearnMode
+}) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+  } catch {}
+}
+
+const saved = loadProgress()
+
 export const useBrailleStore = defineStore('braille', () => {
   const inputText = ref('')
   const brailleOutput = ref<number[][]>([])
-  const learnMode = ref<LearnMode>('charToBraille')
-  const quizChar = ref('')
-  const selectedDots = ref<number[]>([])
-  const score = ref({ correct: 0, total: 0 })
-  const history = ref<{ input: string; correct: boolean }[]>([])
+  const learnMode = ref<LearnMode>(saved?.learnMode ?? 'charToBraille')
+  const quizChar = ref(saved?.quizChar ?? '')
+  const selectedDots = ref<number[]>(saved?.selectedDots ?? [])
+  const score = ref(saved?.score ?? { correct: 0, total: 0 })
+  const history = ref<{ input: string; correct: boolean }[]>(saved?.history ?? [])
 
   const brailleUnicode = computed(() =>
     brailleOutput.value.map(d => dotsToUnicode(d)).join('')
@@ -49,7 +75,20 @@ export const useBrailleStore = defineStore('braille', () => {
   function resetScore() {
     score.value = { correct: 0, total: 0 }
     history.value = []
+    quizChar.value = ''
+    selectedDots.value = []
+    localStorage.removeItem(STORAGE_KEY)
   }
+
+  watch([score, history, quizChar, selectedDots, learnMode], () => {
+    saveProgress({
+      score: { ...score.value },
+      history: history.value.slice(0, 100),
+      quizChar: quizChar.value,
+      selectedDots: selectedDots.value,
+      learnMode: learnMode.value,
+    })
+  }, { deep: true })
 
   function exportPDF(): string {
     const lines = inputText.value.toUpperCase().split('')
